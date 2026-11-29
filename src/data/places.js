@@ -1,4 +1,4 @@
-// Địa điểm cho bản đồ tương tác. Toạ độ lấy từ link Google Maps trong sheet
+// Địa điểm khám phá (link Google Maps). Toạ độ lấy từ link Google Maps trong sheet
 // CheckinFoodCafe; những chỗ sheet không có toạ độ được bổ sung theo vị trí công khai.
 // cat: sight | food | cafe | stay | transit · went: tác giả đã ghé · rec: được đánh giá rất cao
 // q: từ khoá tìm Google Maps (mặc định là name + vùng).

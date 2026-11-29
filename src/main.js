@@ -1,5 +1,3 @@
-import 'leaflet/dist/leaflet.css';
-import L from 'leaflet';
 import './styles.css';
 import { TRIP, DAYS, REGIONS, COSTS, YEN_CASH, VND_PER_YEN, RAIL_FARES, PREP, VISA_NOTES, GUIDES, HOTELS, HOTEL_ALTS, LESSONS, PHRASES, RESOURCES } from './data/trip.js';
 import { PLACES, CATS, gmaps } from './data/places.js';
@@ -13,20 +11,19 @@ const state = (() => {
   return { lang: s.lang === 'en' ? 'en' : 'vi', theme: s.theme || null, checks: s.checks || {}, expenses: Array.isArray(s.expenses) ? s.expenses : [] };
 })();
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ lang: state.lang, theme: state.theme, checks: state.checks, expenses: state.expenses })); } catch (e) { /* bỏ qua khi trình duyệt chặn lưu */ } };
-const ui = { day: 1, mapDay: 'all', mapCats: new Set(Object.keys(CATS)), mapStatus: 'all', region: 'all', pStatus: 'all', cur: 'yen', resetArmed: false };
+const ui = { day: 1, showAll: false, region: 'all', pStatus: 'all', cur: 'yen', resetArmed: false };
 
 /* ───────────── Chuỗi giao diện ───────────── */
 const T = {
   vi: {
-    nav: [['lo-trinh', 'Lộ trình'], ['lich-trinh', 'Từng ngày'], ['ban-do', 'Bản đồ'], ['chi-phi', 'Chi phí'], ['chuan-bi', 'Chuẩn bị'], ['kham-pha', 'Khám phá'], ['khach-san', 'Khách sạn'], ['meo', 'Mẹo']],
+    nav: [['lo-trinh', 'Lộ trình'], ['lich-trinh', 'Từng ngày'], ['chi-phi', 'Chi phí'], ['chuan-bi', 'Chuẩn bị'], ['kham-pha', 'Khám phá'], ['khach-san', 'Khách sạn'], ['meo', 'Mẹo']],
     progStops: 'Lịch trình đã đi', progPrep: 'Đã chuẩn bị', progSpend: 'Chi thực tế / dự trù',
     routeEy: 'Tuyến hành trình', routeH: 'Một chuyến tàu, ba vùng đất', routeP: 'Bấm vào một ga để xem lịch trình ngày đó.',
     dayEy: 'Lịch trình từng ngày', dayH: 'Giờ giấc, đường đi và trải nghiệm thật', dayP: 'Bấm vào chấm tròn để đánh dấu điểm đã đi. Mọi đánh dấu và chi phí bạn ghi chỉ lưu trên trình duyệt của bạn.',
-    day: 'Ngày', real: 'Trải nghiệm thực tế', warn: 'Lưu ý quan trọng', onMap: 'Xem trên bản đồ', guide: 'Xem hướng dẫn',
+    day: 'Ngày', real: 'Trải nghiệm thực tế', warn: 'Lưu ý quan trọng', onMap: 'Google Maps', guide: 'Xem hướng dẫn',
     stay: 'Nghỉ đêm', noStay: 'Bay về Việt Nam', plan: 'Dự trù (2 người)', move: 'Đi lại', food: 'Ăn uống', extra: 'Phát sinh', total: 'Tổng',
     actual: 'Chi phí thực tế của bạn', actualEmpty: 'Chưa có khoản nào. Thêm khoản chi đầu tiên bên dưới.', addLabel: 'Khoản chi', addAmt: '¥', add: 'Thêm', remove: 'Xoá',
     authorSpent: 'Tác giả đã chi thực tế', vsPlan: 'so với dự trù',
-    mapEy: 'Bản đồ tương tác', mapH: 'Mọi điểm đến trên một bản đồ', mapP: 'Lọc theo ngày để xem tuyến đi theo thứ tự. Điểm viền vàng là nơi bạn đã đánh dấu đã đến.',
     all: 'Tất cả', allDays: 'Mọi ngày', status: 'Trạng thái', went: 'Tác giả đã đến', notyet: 'Để dành lần sau', mineWent: 'Tôi đã đến', cats: 'Loại', days: 'Ngày',
     openGmaps: 'Mở Google Maps', markMine: 'Tôi đã đến', inDay: 'Ngày',
     costEy: 'Ngân sách', costH: 'Chi phí cho 2 người', costP: 'Dự trù trước chuyến đi từ file kế hoạch, cùng chi tiêu theo ngày tại Nhật. Ghi chi phí thực tế ở từng ngày để so sánh.',
@@ -38,24 +35,23 @@ const T = {
     exported: 'Đã tải file dữ liệu', imported: 'Đã nhập dữ liệu', importFail: 'File không đúng định dạng, hãy chọn file .json đã tải từ trang này', resetDone: 'Đã xoá dữ liệu trên trình duyệt này', added: 'Đã thêm khoản chi', needAmt: 'Nhập tên khoản chi và số tiền lớn hơn 0',
     prepEy: 'Trước khi bay', prepH: 'Chuẩn bị & hồ sơ visa', prepP: 'Tích từng mục khi xong. Danh sách lưu trên trình duyệt của bạn.', visaNotes: 'Lưu ý khi điền tờ khai', guidesH: 'Hướng dẫn chi tiết', link: 'Mở trang',
     expEy: 'Khám phá', expH: 'Điểm đến, quán ăn & cà phê', expP: 'Toàn bộ danh sách từ chuyến đi, kể cả những nơi chưa kịp ghé. Đánh dấu “Tôi đã đến” để theo dõi chuyến của bạn.',
-    region: 'Vùng', hot: 'Rất nên thử', count: (n) => `${n} địa điểm`,
+    region: 'Vùng', hot: 'Rất nên thử', showAll: (n) => `Xem tất cả ${n} địa điểm`, count: (n) => `${n} địa điểm`,
     hotelEy: 'Nơi ở', hotelH: 'Khách sạn đã ở', hotelP: 'Kèm các lựa chọn khác đã cân nhắc khi đặt phòng.', alts: 'Lựa chọn khác', book: 'Xem trên Agoda', nights: 'Ngày',
     tipEy: 'Sau chuyến đi', tipH: '10 điều rút ra', phrasesH: 'Tiếng Nhật bỏ túi', resH: 'Nguồn tham khảo & cộng đồng',
     credits: 'Nguồn ảnh (Wikimedia Commons)', foot1: 'Dữ liệu từ kế hoạch chuyến đi thực tế tháng 2/2026. Giá cả có thể đã thay đổi, hãy kiểm tra lại trước khi đặt.',
-    foot2: 'Mọi đánh dấu và chi phí bạn ghi chỉ lưu trên trình duyệt này, không gửi đi đâu.', mapAttr: 'Bản đồ',
+    foot2: 'Mọi đánh dấu và chi phí bạn ghi chỉ lưu trên trình duyệt này, không gửi đi đâu.',
     themeAuto: 'Giao diện: theo hệ thống', themeLight: 'Giao diện: sáng', themeDark: 'Giao diện: tối',
     weekday: ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'],
   },
   en: {
-    nav: [['lo-trinh', 'Route'], ['lich-trinh', 'Day by day'], ['ban-do', 'Map'], ['chi-phi', 'Budget'], ['chuan-bi', 'Prep'], ['kham-pha', 'Explore'], ['khach-san', 'Hotels'], ['meo', 'Tips']],
+    nav: [['lo-trinh', 'Route'], ['lich-trinh', 'Day by day'], ['chi-phi', 'Budget'], ['chuan-bi', 'Prep'], ['kham-pha', 'Explore'], ['khach-san', 'Hotels'], ['meo', 'Tips']],
     progStops: 'Itinerary done', progPrep: 'Prep done', progSpend: 'Actual / planned spend',
     routeEy: 'The route', routeH: 'One train line, three regions', routeP: 'Tap a station to open that day.',
     dayEy: 'Day by day', dayH: 'Times, routes and what really happened', dayP: 'Tap a dot to mark a stop as done. Your ticks and expenses are saved only in your browser.',
-    day: 'Day', real: 'What actually happened', warn: 'Important', onMap: 'Show on map', guide: 'Open guide',
+    day: 'Day', real: 'What actually happened', warn: 'Important', onMap: 'Google Maps', guide: 'Open guide',
     stay: 'Overnight', noStay: 'Fly home to Vietnam', plan: 'Planned (2 people)', move: 'Transport', food: 'Food', extra: 'Extras', total: 'Total',
     actual: 'Your actual spending', actualEmpty: 'Nothing yet. Add your first expense below.', addLabel: 'Expense', addAmt: '¥', add: 'Add', remove: 'Remove',
     authorSpent: 'What the authors actually spent', vsPlan: 'vs plan',
-    mapEy: 'Interactive map', mapH: 'Every place on one map', mapP: 'Filter by day to see that day’s route in order. Gold-ringed pins are places you’ve marked as visited.',
     all: 'All', allDays: 'All days', status: 'Status', went: 'Authors visited', notyet: 'Saved for next time', mineWent: 'I’ve been', cats: 'Type', days: 'Day',
     openGmaps: 'Open in Google Maps', markMine: 'I’ve been here', inDay: 'Day',
     costEy: 'Budget', costH: 'Costs for two', costP: 'The pre-trip estimate from the planning sheet, plus daily spending in Japan. Log your own spending on each day to compare.',
@@ -67,11 +63,11 @@ const T = {
     exported: 'Data file downloaded', imported: 'Data imported', importFail: 'That file isn’t valid. Choose a .json file downloaded from this page.', resetDone: 'Cleared the data in this browser', added: 'Expense added', needAmt: 'Enter a name and an amount above 0',
     prepEy: 'Before you fly', prepH: 'Preparation & visa paperwork', prepP: 'Tick items off as you go. The list is saved in your browser.', visaNotes: 'Filling in the visa form', guidesH: 'Detailed guides', link: 'Open site',
     expEy: 'Explore', expH: 'Places, food & cafés', expP: 'The full list from the trip, including places we didn’t reach. Mark “I’ve been” to track your own trip.',
-    region: 'Region', hot: 'Highly recommended', count: (n) => `${n} places`,
+    region: 'Region', hot: 'Highly recommended', showAll: (n) => `Show all ${n} places`, count: (n) => `${n} places`,
     hotelEy: 'Where to stay', hotelH: 'The hotels we stayed at', hotelP: 'Plus the alternatives we considered when booking.', alts: 'Alternatives', book: 'View on Agoda', nights: 'Dates',
     tipEy: 'After the trip', tipH: '10 lessons learned', phrasesH: 'Pocket Japanese', resH: 'Resources & communities',
     credits: 'Photo credits (Wikimedia Commons)', foot1: 'Based on a real trip plan from February 2026. Prices may have changed; check before you book.',
-    foot2: 'Your ticks and expenses stay in this browser and are never sent anywhere.', mapAttr: 'Map',
+    foot2: 'Your ticks and expenses stay in this browser and are never sent anywhere.',
     themeAuto: 'Theme: system', themeLight: 'Theme: light', themeDark: 'Theme: dark',
     weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   },
@@ -180,7 +176,7 @@ function dayPane() {
       <ol class="timeline">${d.stops.map((s, i) => {
         const k = `stop:${d.n}-${i}`, done = isChecked(k);
         const tags = [...(s.tags || []).map((x) => `<span class="tag">${tr(x)}</span>`),
-          s.place ? `<button type="button" class="tag" data-showplace="${s.place}" data-fromday="${d.n}">📍 ${tt.onMap}</button>` : '',
+          s.place && placeById[s.place] ? `<a class="tag" href="${gmaps(placeById[s.place])}" target="_blank" rel="noopener">📍 ${tt.onMap} ↗</a>` : '',
           s.guide ? `<a class="tag" href="#guide-${s.guide}" data-opens="${s.guide}">📘 ${tt.guide}</a>` : '',
           ...(s.links || []).map((l) => `<a class="tag" href="${l.url}" target="_blank" rel="noopener">▶ ${esc(l.label)}</a>`)].join('');
         return `<li class="stop${done ? ' done' : ''}"><time>${s.t}</time><button type="button" class="dot" data-check="${k}" aria-pressed="${done}" aria-label="${esc(tr(s.h))}">${check}</button><div class="body">
@@ -211,23 +207,6 @@ function daysHTML() {
     <div class="sechead"><div><div class="eyebrow">${t().dayEy}</div><h2>${t().dayH}</h2><p>${t().dayP}</p></div></div>
     <div class="days" id="days" role="group" aria-label="${t().day}">${dayButtons()}</div>
     <div id="daypane">${dayPane()}</div>
-  </div></section>`;
-}
-
-function mapHTML() {
-  const tt = t();
-  return `<section id="ban-do" class="alt"><div class="wrap">
-    <div class="sechead"><div><div class="eyebrow">${tt.mapEy}</div><h2>${tt.mapH}</h2><p>${tt.mapP}</p></div></div>
-    <div class="filters" id="mapdays"><span class="lbl">${tt.days}</span>
-      <button type="button" class="pill" data-mapday="all" aria-pressed="${ui.mapDay === 'all'}">${tt.allDays}</button>
-      ${DAYS.map((d) => `<button type="button" class="pill" data-mapday="${d.n}" aria-pressed="${ui.mapDay === d.n}" style="--c:${region(d.region).color}"><i></i>${tt.day} ${d.n}</button>`).join('')}
-    </div>
-    <div class="filters" id="mapcats"><span class="lbl">${tt.cats}</span>
-      ${Object.entries(CATS).map(([k, v]) => `<button type="button" class="pill" data-mapcat="${k}" aria-pressed="${ui.mapCats.has(k)}">${v.icon} ${tr(v)}</button>`).join('')}
-      <span class="lbl" style="margin-left:10px">${tt.status}</span>
-      ${[['all', tt.all], ['went', tt.went], ['notyet', tt.notyet], ['mine', tt.mineWent]].map(([k, v]) => `<button type="button" class="pill" data-mapstatus="${k}" aria-pressed="${ui.mapStatus === k}">${v}</button>`).join('')}
-    </div>
-    <div class="mapgrid"><div id="map" role="region" aria-label="${tt.mapEy}"></div><div class="maplist" id="maplist"></div></div>
   </div></section>`;
 }
 
@@ -271,13 +250,10 @@ function prepHTML() {
   </div></section>`;
 }
 
-function placesFiltered(forMap) {
-  const st = forMap ? ui.mapStatus : ui.pStatus;
+function placesFiltered() {
+  const st = ui.pStatus;
   return PLACES.filter((p) => {
-    if (forMap) {
-      if (!ui.mapCats.has(p.cat)) return false;
-      if (ui.mapDay !== 'all' && !(placeDays[p.id] && placeDays[p.id].has(ui.mapDay))) return false;
-    } else if (ui.region !== 'all' && regionOfPlace(p) !== ui.region) return false;
+    if (ui.region !== 'all' && regionOfPlace(p) !== ui.region) return false;
     if (st === 'went') return p.went;
     if (st === 'notyet') return !p.went;
     if (st === 'mine') return isChecked(`place:${p.id}`);
@@ -293,19 +269,20 @@ function placeCard(p) {
     <div class="top"><span class="city">${CATS[p.cat].icon} ${regionName}${days.length ? ` · ${tt.inDay} ${days.join(', ')}` : ''}</span>${p.rec ? `<span class="badge hot">${tt.hot}</span>` : p.went ? `<span class="badge went">${tt.went}</span>` : `<span class="badge next">${tt.notyet}</span>`}</div>
     <b>${esc(p.name)}</b>${p.note ? `<p>${tr(p.note)}</p>` : ''}
     <div class="row"><label class="mine"><input type="checkbox" data-check="place:${p.id}" ${isChecked(`place:${p.id}`) ? 'checked' : ''}>${tt.markMine}</label>
-      <span class="links"><button type="button" data-showplace="${p.id}">📍</button><a href="${gmaps(p)}" target="_blank" rel="noopener">Google Maps ↗</a></span></div>
+      <span class="links"><a href="${gmaps(p)}" target="_blank" rel="noopener">Google Maps ↗</a></span></div>
   </div>`;
 }
 
 function exploreHTML() {
-  const tt = t(), list = placesFiltered(false);
+  const tt = t(), list = placesFiltered();
   const regs = [['all', tt.all], ['fuji', 'Phú Sĩ / Fuji'], ['tokyo', 'Tokyo'], ['kyoto', 'Kyoto'], ['nara', 'Nara']];
   if (state.lang === 'en') regs[1][1] = 'Mt. Fuji'; else regs[1][1] = 'Phú Sĩ';
   return `<section id="kham-pha"><div class="wrap">
     <div class="sechead"><div><div class="eyebrow">${tt.expEy}</div><h2>${tt.expH}</h2><p>${tt.expP}</p></div><span class="muted mono" id="pcount">${tt.count(list.length)}</span></div>
     <div class="filters"><span class="lbl">${tt.region}</span>${regs.map(([k, v]) => `<button type="button" class="pill" data-region="${k}" aria-pressed="${ui.region === k}" ${k !== 'all' ? `style="--c:${k === 'nara' ? 'var(--kyoto)' : region(k).color}"` : ''}>${k !== 'all' ? '<i></i>' : ''}${v}</button>`).join('')}
       <span class="lbl" style="margin-left:10px">${tt.status}</span>${[['all', tt.all], ['hot', tt.hot], ['went', tt.went], ['notyet', tt.notyet], ['mine', tt.mineWent]].map(([k, v]) => `<button type="button" class="pill" data-pstatus="${k}" aria-pressed="${ui.pStatus === k}">${v}</button>`).join('')}</div>
-    <div class="places" id="places">${list.map(placeCard).join('')}</div>
+    <div class="places" id="places">${(ui.showAll ? list : list.slice(0, 12)).map(placeCard).join('')}</div>
+    ${!ui.showAll && list.length > 12 ? `<div style="text-align:center;margin-top:18px"><button type="button" class="btn ghost" id="showall">${tt.showAll(list.length)}</button></div>` : ''}
   </div></section>`;
 }
 
@@ -313,7 +290,7 @@ function hotelsHTML() {
   const tt = t();
   return `<section id="khach-san" class="alt"><div class="wrap">
     <div class="sechead"><div><div class="eyebrow">${tt.hotelEy}</div><h2>${tt.hotelH}</h2><p>${tt.hotelP}</p></div></div>
-    <div class="hotels">${Object.entries(HOTELS).map(([id, h]) => `<div class="panel hotel" style="--c:${region(h.region).color}"><div class="eyebrow">${tr(region(h.region))} · ${h.nights}</div><h3>${h.name}</h3><p class="muted" style="margin:0;font-size:14px">${tr(h.note)}</p><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${h.url}" target="_blank" rel="noopener">${tt.book} ↗</a><button type="button" class="btn ghost" data-showplace="${id}">📍 ${tt.onMap}</button></div>
+    <div class="hotels">${Object.entries(HOTELS).map(([id, h]) => `<div class="panel hotel" style="--c:${region(h.region).color}"><div class="eyebrow">${tr(region(h.region))} · ${h.nights}</div><h3>${h.name}</h3><p class="muted" style="margin:0;font-size:14px">${tr(h.note)}</p><div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost" href="${h.url}" target="_blank" rel="noopener">${tt.book} ↗</a><a class="btn ghost" href="${gmaps(placeById[id])}" target="_blank" rel="noopener">📍 ${tt.onMap} ↗</a></div>
       <details><summary>${tt.alts} (${HOTEL_ALTS[h.region].length})</summary><ul>${HOTEL_ALTS[h.region].map(([n, slug]) => `<li><a href="https://www.agoda.com/${slug}.html" target="_blank" rel="noopener">${esc(n)}</a></li>`).join('')}</ul></details></div>`).join('')}</div>
   </div></section>`;
 }
@@ -335,75 +312,7 @@ function footerHTML() {
   return `<footer><div class="wrap">
     <p style="margin:0">${tt.foot1}</p><p style="margin:0">${tt.foot2}</p>
     ${imgs.length ? `<details><summary>${tt.credits}</summary><ul>${imgs.map((i) => `<li><a href="${i.page}" target="_blank" rel="noopener">${esc(i.title)}</a> · ${esc(i.author)} · ${i.licUrl ? `<a href="${i.licUrl}" target="_blank" rel="noopener">${esc(i.license)}</a>` : esc(i.license)}</li>`).join('')}</ul></details>` : ''}
-    <p style="margin:0">${tt.mapAttr}: © OpenStreetMap contributors © CARTO</p>
   </div></footer>`;
-}
-
-/* ───────────── Bản đồ ───────────── */
-let map, layer, markers = {}, openPopupId = null;
-const isDark = () => document.documentElement.dataset.theme === 'dark' || (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches);
-let tiles;
-function setTiles() {
-  if (!map) return;
-  if (tiles) map.removeLayer(tiles);
-  tiles = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${isDark() ? 'dark_all' : 'rastertiles/voyager'}/{z}/{x}/{y}{r}.png`, {
-    subdomains: 'abcd', maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-  }).addTo(map);
-}
-function initMap() {
-  if (map) { map.remove(); map = null; markers = {}; }
-  map = L.map('map', { scrollWheelZoom: false, zoomControl: true });
-  map.on('focus', () => map.scrollWheelZoom.enable());
-  map.on('blur', () => map.scrollWheelZoom.disable());
-  map.on('popupopen', (e) => { openPopupId = Object.keys(markers).find((k) => markers[k] === e.popup._source) || null; });
-  map.on('popupclose', () => { openPopupId = null; });
-  setTiles();
-  drawMap(true);
-}
-function popupHTML(p) {
-  const tt = t(), days = placeDays[p.id] ? [...placeDays[p.id]].sort() : [];
-  return `<div class="pp-meta">${CATS[p.cat].icon} ${tr(CATS[p.cat]).toUpperCase()}${days.length ? ` · ${tt.inDay.toUpperCase()} ${days.join(', ')}` : ''}</div><b>${esc(p.name)}</b>${p.note ? `<div class="muted" style="font-size:13px">${tr(p.note)}</div>` : ''}
-    <div style="margin-top:6px">${p.rec ? `<span class="badge hot">${tt.hot}</span>` : p.went ? `<span class="badge went">${tt.went}</span>` : `<span class="badge next">${tt.notyet}</span>`}</div>
-    <div class="pp-act"><a href="${gmaps(p)}" target="_blank" rel="noopener">${tt.openGmaps} ↗</a></div>
-    <label class="mine" style="margin-top:8px"><input type="checkbox" data-check="place:${p.id}" ${isChecked(`place:${p.id}`) ? 'checked' : ''}>${tt.markMine}</label>`;
-}
-function drawMap(fit) {
-  if (!map) return;
-  if (layer) map.removeLayer(layer);
-  layer = L.layerGroup().addTo(map); markers = {};
-  let list = placesFiltered(true), order = [];
-  if (ui.mapDay !== 'all') {
-    const d = DAYS.find((x) => x.n === ui.mapDay);
-    d.stops.forEach((s) => { if (s.place && !order.includes(s.place)) order.push(s.place); });
-    const ids = new Set(list.map((p) => p.id));
-    list = order.filter((id) => ids.has(id)).map((id) => placeById[id]);
-    const pts = order.map((id) => placeById[id]).filter(Boolean).map((p) => [p.lat, p.lng]);
-    if (pts.length > 1) L.polyline(pts, { color: getComputedStyle(document.documentElement).getPropertyValue(d.region === 'fuji' ? '--fuji' : d.region === 'tokyo' ? '--tokyo' : '--kyoto').trim(), weight: 4, opacity: .75, dashArray: '2 8', lineCap: 'round' }).addTo(layer);
-  }
-  list.forEach((p, i) => {
-    const label = ui.mapDay !== 'all' ? i + 1 : CATS[p.cat].icon;
-    const icon = L.divIcon({ className: '', iconSize: [26, 26], iconAnchor: [13, 26], popupAnchor: [0, -24],
-      html: `<div class="pin${p.went || p.rec ? '' : ' dim'}${isChecked(`place:${p.id}`) ? ' mine' : ''}" style="--c:${region(p.region).color}"><span>${label}</span></div>` });
-    markers[p.id] = L.marker([p.lat, p.lng], { icon, title: p.name, keyboard: true }).bindPopup(() => popupHTML(p)).addTo(layer);
-  });
-  document.getElementById('maplist').innerHTML = list.map((p, i) => `<button type="button" data-focusplace="${p.id}" style="--c:${region(p.region).color}"><span class="n">${ui.mapDay !== 'all' ? i + 1 : CATS[p.cat].icon}</span><span>${esc(p.name)}<small>${tr(CATS[p.cat])}${placeDays[p.id] ? ` · ${t().inDay} ${[...placeDays[p.id]].sort().join(', ')}` : ''}</small></span><span>${isChecked(`place:${p.id}`) ? '✓' : ''}</span></button>`).join('') || `<p class="muted" style="padding:14px;margin:0">—</p>`;
-  if (fit && list.length) {
-    const b = L.latLngBounds(list.map((p) => [p.lat, p.lng]));
-    map.fitBounds(b, { padding: [30, 30], maxZoom: ui.mapDay === 'all' ? 9 : 15 });
-  }
-}
-function focusPlace(id, fromDay) {
-  const p = placeById[id];
-  if (!p) return;
-  if (fromDay && ui.mapDay !== fromDay) { ui.mapDay = fromDay; refreshMapFilters(); drawMap(false); }
-  if (!markers[id]) { ui.mapDay = 'all'; ui.mapCats = new Set(Object.keys(CATS)); ui.mapStatus = 'all'; refreshMapFilters(); drawMap(false); }
-  document.getElementById('ban-do').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  setTimeout(() => { map.invalidateSize(); map.setView([p.lat, p.lng], 15); markers[id] && markers[id].openPopup(); }, 350);
-}
-function refreshMapFilters() {
-  document.querySelectorAll('[data-mapday]').forEach((b) => b.setAttribute('aria-pressed', String(String(ui.mapDay) === b.dataset.mapday)));
-  document.querySelectorAll('[data-mapcat]').forEach((b) => b.setAttribute('aria-pressed', String(ui.mapCats.has(b.dataset.mapcat))));
-  document.querySelectorAll('[data-mapstatus]').forEach((b) => b.setAttribute('aria-pressed', String(ui.mapStatus === b.dataset.mapstatus)));
 }
 
 /* ───────────── Render & sự kiện ───────────── */
@@ -414,12 +323,11 @@ function renderAll() {
   document.getElementById('topnav').innerHTML = t().nav.map(([id, l]) => `<a href="#${id}">${l}</a>`).join('');
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === state.lang)));
   renderTheme();
-  app.innerHTML = heroHTML() + routeHTML() + daysHTML() + mapHTML() + budgetHTML() + prepHTML() + exploreHTML() + hotelsHTML() + tipsHTML() + footerHTML();
-  initMap();
+  app.innerHTML = heroHTML() + routeHTML() + daysHTML() + budgetHTML() + prepHTML() + exploreHTML() + hotelsHTML() + tipsHTML() + footerHTML();
 }
 function rerenderDay() { document.getElementById('days').innerHTML = dayButtons(); document.getElementById('daypane').innerHTML = dayPane(); }
 function rerenderLive() {
-  // cập nhật các phần phụ thuộc vào đánh dấu / chi phí mà không dựng lại bản đồ
+  // cập nhật các phần phụ thuộc vào đánh dấu / chi phí
   const keepScroll = window.scrollY;
   const hero = app.querySelector('.progress');
   const tmp = document.createElement('div'); tmp.innerHTML = heroHTML();
@@ -428,9 +336,6 @@ function rerenderLive() {
   const b = document.getElementById('chi-phi'); tmp.innerHTML = budgetHTML(); b.replaceWith(tmp.firstElementChild);
   const pr = document.getElementById('chuan-bi'), open = [...pr.querySelectorAll('details[open]')].map((d) => d.id); tmp.innerHTML = prepHTML(); pr.replaceWith(tmp.firstElementChild); open.forEach((id) => document.getElementById(id)?.setAttribute('open', ''));
   const ex = document.getElementById('kham-pha'); tmp.innerHTML = exploreHTML(); ex.replaceWith(tmp.firstElementChild);
-  const reopen = openPopupId;
-  drawMap(false);
-  if (reopen && markers[reopen]) markers[reopen].openPopup();
   window.scrollTo(0, keepScroll);
 }
 function renderTheme() {
@@ -453,16 +358,12 @@ document.addEventListener('click', (e) => {
   if (el.id === 'themebtn') {
     state.theme = !state.theme ? 'light' : state.theme === 'light' ? 'dark' : null;
     if (state.theme) document.documentElement.dataset.theme = state.theme; else delete document.documentElement.dataset.theme;
-    save(); renderTheme(); setTiles(); return;
+    save(); renderTheme(); return;
   }
   if (ds.day) { ui.day = +ds.day; rerenderDay(); history.replaceState(null, '', `#day-${ui.day}`); return; }
   if (ds.goday) { goDay(+ds.goday); return; }
   if (ds.check && el.tagName === 'BUTTON') { toggle(ds.check); return; }
-  if (ds.showplace) { focusPlace(ds.showplace, ds.fromday ? +ds.fromday : null); return; }
-  if (ds.focusplace) { const p = placeById[ds.focusplace]; map.setView([p.lat, p.lng], 15); markers[p.id].openPopup(); return; }
-  if (ds.mapday) { ui.mapDay = ds.mapday === 'all' ? 'all' : +ds.mapday; refreshMapFilters(); drawMap(true); return; }
-  if (ds.mapcat) { const c = ds.mapcat; if (ui.mapCats.has(c) && ui.mapCats.size > 1) ui.mapCats.delete(c); else ui.mapCats.add(c); refreshMapFilters(); drawMap(true); return; }
-  if (ds.mapstatus) { ui.mapStatus = ds.mapstatus; refreshMapFilters(); drawMap(true); return; }
+  if (el.id === 'showall') { ui.showAll = true; const ex = document.getElementById('kham-pha'), tmp = document.createElement('div'); tmp.innerHTML = exploreHTML(); ex.replaceWith(tmp.firstElementChild); return; }
   if (ds.region || ds.pstatus) {
     if (ds.region) ui.region = ds.region; else ui.pStatus = ds.pstatus;
     const ex = document.getElementById('kham-pha'), tmp = document.createElement('div'); tmp.innerHTML = exploreHTML(); ex.replaceWith(tmp.firstElementChild); return;
@@ -521,7 +422,6 @@ function importData(file) {
   r.readAsText(file);
 }
 
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!state.theme) setTiles(); });
 const fromHash = () => { const m = location.hash.match(/^#day-([1-7])$/); if (m) { ui.day = +m[1]; } };
 fromHash();
 renderAll();
