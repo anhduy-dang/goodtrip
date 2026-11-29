@@ -7,7 +7,7 @@ Cẩm nang tự túc Nhật Bản (Phú Sĩ · Tokyo · Kyoto · Nara, 20–26/0
 - **Song ngữ VI / EN**: chuyển ngay trên thanh trên cùng, nhớ lựa chọn.
 - **Lịch trình 7 ngày** theo từng giờ, kèm "trải nghiệm thực tế", vé tàu/xe, khách sạn và chi phí từng ngày.
 - Mỗi điểm trong lịch trình, khách sạn, địa điểm đều có **link mở thẳng Google Maps**.
-- **Tích "đã đi / đã chuẩn bị"** và **ghi chi phí thực tế** theo ngày, so sánh với dự trù. Dữ liệu lưu trong `localStorage` của trình duyệt người xem; có nút tải/nhập file `.json` để chuyển sang máy khác.
+- **Ghi chi phí thực tế** theo ngày, so sánh với dự trù. Dữ liệu lưu trong `localStorage` của trình duyệt người xem; có nút tải/nhập file `.json` để chuyển sang máy khác.
 - Chuẩn bị & hồ sơ visa, hướng dẫn Highway Bus / Shinkansen / HELLO CYCLING / nhập cảnh, ~80 địa điểm khám phá, khách sạn, 10 bài học, tiếng Nhật bỏ túi.
 - Giao diện sáng/tối (theo hệ thống hoặc chọn tay), tối ưu điện thoại.
 
